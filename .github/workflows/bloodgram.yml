@@ -7,6 +7,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_27.1.app
+      - name: Check our code first
+        run: xcrun -sdk iphoneos swiftc -typecheck -warnings-as-errors -target arm64-apple-ios15.0 BloodGram.swift
       - name: Telegram source
         run: git clone --recursive --depth 1 --shallow-submodules https://github.com/TelegramMessenger/Telegram-iOS.git tg
       - name: Apply BloodGram
