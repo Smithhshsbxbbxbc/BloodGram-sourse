@@ -27,3 +27,10 @@ for f in (root / 'submodules').rglob('*.swift'):
 pathlib.Path('recon.txt').write_text('\n'.join(recon))
 print('ghost:', n)
 if n == 0: raise SystemExit('::error::не найдено место статуса «в сети»')
+
+# тестовые профили в исходниках просрочены, а IPA всё равно переподписывается
+p = root / 'build-system/bazel-rules/rules_apple/tools/plisttool/plisttool.py'
+s, n = re.subn(r"expire = self\._profile_metadata\.get\('ExpirationDate'\)",
+               'expire = datetime.datetime(2100, 1, 1)', p.read_text())
+p.write_text(s); print('profile check:', n)
+if n != 1: raise SystemExit('::error::не найдена проверка срока профиля')
