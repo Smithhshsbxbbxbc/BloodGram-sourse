@@ -19,7 +19,7 @@ print('icons:', n)
 n = 0; recon = []
 for f in (root / 'submodules').rglob('*.swift'):
     s = f.read_text(errors='ignore')
-    s2, k = re.subn(r'account\.updateStatus\(offline: [^()]+\)', 'account.updateStatus(offline: .boolTrue)', s)
+    s2, k = re.subn(r'account\.updateStatus\(offline: ([^()]+)\)', r'account.updateStatus(offline: UserDefaults.standard.bool(forKey: "bg_ghost") ? .boolTrue : \1)', s)
     if k: f.write_text(s2); n += k
     for i, line in enumerate(s.splitlines(), 1):
         if re.search(r'messages\.readHistory\(|channels\.readHistory\(|setTyping\(|channels\.joinChannel\(|class PeerInfoScreenData|func settingsItems\(', line):
@@ -69,3 +69,25 @@ for f in (root / 'submodules').rglob('*.swift'):
                     r'\1\n    if Bundle.main.bundleIdentifier != nil { return nil }', s)
     if k: f.write_text(s2); n += k; print('icloud:', f)
 if n == 0: raise SystemExit('::error::не найдена makeCloudDataContext')
+
+# меню BloodGram: дописываем код в AppDelegate и запускаем при старте
+p = root / 'submodules/TelegramUI/Sources/AppDelegate.swift'
+s, n = re.subn(r'(didFinishLaunchingWithOptions[^{]*\{)', r'\1\n        BloodGram.start()', p.read_text(), count=1)
+if n != 1: raise SystemExit('::error::не найден запуск приложения')
+p.write_text(s + '\n' + pathlib.Path('BloodGram.swift').read_text()); print('menu: ok')
+
+# фирменный красный вместо синего в стандартных темах
+n = 0
+for f in (root / 'submodules/TelegramPresentationData/Sources').rglob('*.swift'):
+    s, k = re.subn(r'0x(007aff|0088ff|007ee5|3e88f7|2ea6ff)\b', '0xe02042', f.read_text(), flags=re.I)
+    if k: f.write_text(s); n += k
+print('red:', n)
+if n == 0: raise SystemExit('::error::не найдены цвета темы')
+
+# скрывать набор текста
+n = 0
+for f in (root / 'submodules/TelegramCore/Sources').rglob('*.swift'):
+    s, k = re.subn(r'(messages\.setTyping\([^()]*action: )([\w.]+)\)',
+                   r'\1UserDefaults.standard.bool(forKey: "bg_typing") ? Api.SendMessageAction.sendMessageCancelAction : \2)', f.read_text())
+    if k: f.write_text(s); n += k
+print('typing:', n)
