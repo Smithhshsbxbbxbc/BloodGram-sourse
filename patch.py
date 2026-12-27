@@ -84,10 +84,26 @@ for f in (root / 'submodules/TelegramPresentationData/Sources').rglob('*.swift')
 print('red:', n)
 if n == 0: raise SystemExit('::error::не найдены цвета темы')
 
-# скрывать набор текста
+# призрак: не отправляем на сервер отметки о прочтении, наборе и просмотре историй
+guard = """
+        let bgName = String(describing: data.0)
+        let bgRules = [("bg_read", ["messages.readHistory", "channels.readHistory", "messages.readDiscussion", "messages.readMessageContents", "channels.readMessageContents"]),
+                       ("bg_typing", ["messages.setTyping"]), ("bg_stories", ["stories.readStories", "stories.incrementStoryViews"])]
+        for (key, names) in bgRules where UserDefaults.standard.bool(forKey: key) {
+            if names.contains(where: { bgName.contains($0) }) { return .complete() }
+        }"""
 n = 0
 for f in (root / 'submodules/TelegramCore/Sources').rglob('*.swift'):
-    s, k = re.subn(r'(messages\.setTyping\([^()]*action: )([\w.]+)\)',
-                   r'\1UserDefaults.standard.bool(forKey: "bg_typing") ? Api.SendMessageAction.sendMessageCancelAction : \2)', f.read_text())
+    s, k = re.subn(r'(func request<T>\(_ data: \(FunctionDescription, Buffer, DeserializeFunctionResponse<T>\)[^{]*->\s*Signal<T, MTRpcError>\s*\{)',
+                   lambda m: m.group(1) + guard, f.read_text())
+    if k: f.write_text(s); n += k; print('ghost hook:', f, k)
+if n == 0: raise SystemExit('::error::не найден сетевой запрос для призрака')
+
+# тёмная тема в цветах BloodStore
+colors = {'000000': '0e0507', '1c1c1d': '1d0b10', '1c1c1e': '1d0b10', '121212': '150709', '0a0a0a': '120609', '2c2c2e': '2e1219'}
+n = 0
+for f in (root / 'submodules/TelegramPresentationData/Sources').rglob('DefaultDark*.swift'):
+    s, k = re.subn(r'0x(' + '|'.join(colors) + r')\b', lambda m: '0x' + colors[m.group(1).lower()], f.read_text(), flags=re.I)
     if k: f.write_text(s); n += k
-print('typing:', n)
+print('dark:', n)
+if n == 0: raise SystemExit('::error::не найдены цвета тёмной темы')
