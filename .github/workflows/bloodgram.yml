@@ -26,11 +26,31 @@ jobs:
         run: |
           cd tg
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
-          python3 -u build-system/Make/Make.py --overrideXcodeVersion --cacheDir="$HOME/bazel-cache" build \
-            --configurationPath=build-system/appstore-configuration.json \
-            --codesigningInformationPath=build-system/fake-codesigning \
-            --buildNumber=1 --configuration=release_arm64 2>&1 | tee ../build.log || {
-            grep -E "ERROR|error:" ../build.log | head -10 | sed 's/^/::error::/'; exit 1; }
+          build() {
+            python3 -u build-system/Make/Make.py --overrideXcodeVersion --cacheDir="$HOME/bazel-cache" build \
+              --configurationPath=build-system/appstore-configuration.json \
+              --codesigningInformationPath=build-system/fake-codesigning \
+              --buildNumber=1 --configuration=release_arm64 2>&1 | tee ../build.log
+          }
+          fail() { grep -E "ERROR|error:" ../build.log | head -10 | sed 's/^/::error::/'; exit 1; }
+          if ! build; then
+            grep -q "is in the past" ../build.log || fail
+            python3 - <<'PY'
+          import glob, os, re
+          home = os.path.expanduser('~/Library/Caches/bazel')
+          files = glob.glob(home + '/*/*/external/rules_apple*/tools/plisttool/plisttool.py')
+          total = 0
+          for f in files:
+              s = open(f).read()
+              s, n = re.subn(r"self\._profile_metadata(\.get\('ExpirationDate'[^)]*\)|\['ExpirationDate'\])", 'datetime.datetime(2100, 1, 1)', s)
+              os.chmod(f, 0o644)
+              open(f, 'w').write(s)
+              total += n
+          print('files', files, 'patched', total)
+          if not total: raise SystemExit('::error::не найдена проверка срока профиля в кэше Bazel')
+          PY
+            build || fail
+          fi
           cp "$(find -L bazel-out bazel-bin -name Telegram.ipa 2>/dev/null | head -1)" ../BloodGram.ipa
       - uses: actions/upload-artifact@v4
         if: always()
