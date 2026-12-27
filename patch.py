@@ -60,3 +60,12 @@ for d in icons:
 with open('recon.txt', 'a') as r:
     r.write('\nICONS\n' + '\n'.join(map(str, icons)) + '\n')
     r.write('\n'.join(l for l in (root / 'Telegram/BUILD').read_text().splitlines() if re.search(r'app_icon|alticon|\.icon|appiconset', l, re.I)))
+
+# iCloud после переподписи недоступен: CKContainer роняет приложение при запуске
+n = 0
+for f in (root / 'submodules').rglob('*.swift'):
+    s = f.read_text(errors='ignore')
+    s2, k = re.subn(r'(func makeCloudDataContext\([^)]*\)\s*->\s*CloudDataContext\?\s*\{)',
+                    r'\1\n    if Bundle.main.bundleIdentifier != nil { return nil }', s)
+    if k: f.write_text(s2); n += k; print('icloud:', f)
+if n == 0: raise SystemExit('::error::не найдена makeCloudDataContext')
