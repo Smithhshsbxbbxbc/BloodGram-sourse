@@ -41,7 +41,7 @@ final class BloodGram: UIViewController {
     private let vignette = CAGradientLayer()
     private var cover: UIVisualEffectView?
     private var lock: UIButton?
-    private var timer: Timer?
+    private var timer: Foundation.Timer?
 
     static func start() {
         for (old, new) in [("systemFontOfSize:", "bgRegular:"), ("boldSystemFontOfSize:", "bgBold:"), ("systemFontOfSize:weight:", "bgWeighted:weight:")] {
@@ -91,7 +91,7 @@ final class BloodGram: UIViewController {
         center.addObserver(self, selector: #selector(hideContent), name: UIApplication.willResignActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(showContent), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(lockApp), name: UIApplication.didEnterBackgroundNotification, object: nil)
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        timer = Foundation.Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         lockApp()
         apply()
     }
