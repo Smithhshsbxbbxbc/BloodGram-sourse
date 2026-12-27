@@ -34,3 +34,29 @@ s, n = re.subn(r"expire = self\._profile_metadata\.get\('ExpirationDate'\)",
                'expire = datetime.datetime(2100, 1, 1)', p.read_text())
 p.write_text(s); print('profile check:', n)
 if n != 1: raise SystemExit('::error::не найдена проверка срока профиля')
+
+# после переподписи нет App Group: берём обычную папку приложения, иначе чёрный экран
+n = 0
+for top in ('Telegram', 'submodules'):
+    for f in (root / top).rglob('*.swift'):
+        s = f.read_text(errors='ignore')
+        s2, k = re.subn(r'FileManager\.default\.containerURL\(forSecurityApplicationGroupIdentifier: ([^()]+)\)',
+                        r'(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: \1) ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)', s)
+        if k: f.write_text(s2); n += k; print('group:', f, k)
+if n == 0: raise SystemExit('::error::не найдено обращение к App Group')
+
+# значки нового формата (Icon Composer): оставляем один слой с нашей картинкой
+import json, shutil
+icons = [d for d in (root / 'Telegram').rglob('*.icon') if (d / 'icon.json').exists()]
+for d in icons:
+    (d / 'Assets').mkdir(exist_ok=True)
+    shutil.copy('bloodgram.png', d / 'Assets/bloodgram.png')
+    (d / 'icon.json').write_text(json.dumps({
+        'fill': {'solid': 'srgb:0.55294,0.09804,0.17255,1.00000'},
+        'groups': [{'layers': [{'image-name': 'bloodgram.png', 'name': 'bloodgram', 'glass': False}]}],
+        'supported-platforms': {'squares': 'shared'}}))
+    print('icon:', d)
+# для проверки: как значки подключены в сборке
+with open('recon.txt', 'a') as r:
+    r.write('\nICONS\n' + '\n'.join(map(str, icons)) + '\n')
+    r.write('\n'.join(l for l in (root / 'Telegram/BUILD').read_text().splitlines() if re.search(r'app_icon|alticon|\.icon|appiconset', l, re.I)))
