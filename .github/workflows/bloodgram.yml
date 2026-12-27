@@ -1,29 +1,42 @@
-import pathlib, re, subprocess
-root = pathlib.Path('tg')
-
-# название
-p = root / 'Telegram/BUILD'
-s, n = re.subn(r'(<key>CFBundleDisplayName</key>\s*<string>)Telegram(</string>)', r'\1BloodGram\2', p.read_text())
-p.write_text(s); print('name:', n)
-
-# значок
-n = 0
-for f in (root / 'Telegram/Telegram-iOS').rglob('*.png'):
-    if any(x.endswith(('.appiconset', '.alticon')) for x in f.parts):
-        out = subprocess.check_output(['sips', '-g', 'pixelWidth', str(f)], text=True)
-        size = out.split()[-1]
-        subprocess.run(['sips', '-z', size, size, 'bloodgram.png', '--out', str(f)], check=True, stdout=subprocess.DEVNULL); n += 1
-print('icons:', n)
-
-# невидимка: не показывать «в сети»
-n = 0; recon = []
-for f in (root / 'submodules').rglob('*.swift'):
-    s = f.read_text(errors='ignore')
-    s2, k = re.subn(r'account\.updateStatus\(offline: [^()]+\)', 'account.updateStatus(offline: .boolTrue)', s)
-    if k: f.write_text(s2); n += k
-    for i, line in enumerate(s.splitlines(), 1):
-        if re.search(r'messages\.readHistory\(|channels\.readHistory\(|setTyping\(|channels\.joinChannel\(|class PeerInfoScreenData|func settingsItems\(', line):
-            recon.append(f'{f}:{i}: {line.strip()}')
-pathlib.Path('recon.txt').write_text('\n'.join(recon))
-print('ghost:', n)
-if n == 0: raise SystemExit('::error::не найдено место статуса «в сети»')
+name: Build BloodGram
+on: workflow_dispatch
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telegram source
+        run: git clone --recursive --depth 1 --shallow-submodules https://github.com/TelegramMessenger/Telegram-iOS.git tg
+      - name: Apply BloodGram
+        run: python3 patch.py
+      - name: Keys
+        env:
+          API_ID: ${{ secrets.API_ID }}
+          API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = 'tg/build-system/appstore-configuration.json'
+          c = json.load(open(p))
+          c['api_id'], c['api_hash'] = os.environ['API_ID'], os.environ['API_HASH']
+          json.dump(c, open(p, 'w'))
+          PY
+      - name: Build
+        run: |
+          cd tg
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 -u build-system/Make/Make.py --overrideXcodeVersion --cacheDir="$HOME/bazel-cache" build \
+            --configurationPath=build-system/appstore-configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --buildNumber=1 --configuration=release_arm64 2>&1 | tee ../build.log || {
+            grep -E "ERROR|error:" ../build.log | head -10 | sed 's/^/::error::/'; exit 1; }
+          cp "$(find -L bazel-out bazel-bin -name Telegram.ipa 2>/dev/null | head -1)" ../BloodGram.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BloodGram
+          path: |
+            BloodGram.ipa
+            recon.txt
+            build.log
