@@ -20,7 +20,10 @@ jobs:
           import json, os
           p = 'tg/build-system/appstore-configuration.json'
           c = json.load(open(p))
-          c['api_id'], c['api_hash'] = os.environ['API_ID'], os.environ['API_HASH']
+          i, h = os.environ['API_ID'].strip(), os.environ['API_HASH'].strip()
+          if not i.isdigit() or len(h) != 32:
+              raise SystemExit('::error::Проверь секреты API_ID (только цифры) и API_HASH (32 символа)')
+          c['api_id'], c['api_hash'] = i, h
           json.dump(c, open(p, 'w'))
           PY
       - name: Build
