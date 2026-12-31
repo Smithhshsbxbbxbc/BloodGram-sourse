@@ -75,7 +75,6 @@ final class BloodGram: UIViewController {
         button.setImage(bgIcon("drop.fill", 20, .white), for: .normal)
         button.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
         button.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(drag(_:))))
-        view.addSubview(button)
         pill.setTitle("  BLOODGRAM", for: .normal)
         pill.setImage(bgIcon("drop.fill", 12, bgRed), for: .normal)
         pill.titleLabel?.font = UIFont.boldSystemFont(ofSize: 13)
@@ -92,6 +91,7 @@ final class BloodGram: UIViewController {
         center.addObserver(self, selector: #selector(showContent), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(lockApp), name: UIApplication.didEnterBackgroundNotification, object: nil)
         timer = Foundation.Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        center.addObserver(self, selector: #selector(openSettings), name: Notification.Name("bgOpenSettings"), object: nil)
         lockApp()
         apply()
     }
@@ -188,6 +188,7 @@ final class BloodGram: UIViewController {
     @objc private func drag(_ pan: UIPanGestureRecognizer) { button.center = pan.location(in: view) }
 
     @objc private func openSettings() {
+        if presentedViewController != nil { return }
         haptic()
         let list = BGSettings(style: .insetGrouped)
         list.onChange = { [weak self] in self?.apply() }
@@ -196,7 +197,6 @@ final class BloodGram: UIViewController {
 
     func apply() {
         pill.isHidden = bgStore.bool(forKey: "bg_nopill")
-        button.isHidden = bgStore.bool(forKey: "bg_nobutton") && !pill.isHidden
         button.backgroundColor = bgRed
         pill.layer.borderColor = bgRed.cgColor
         pill.setImage(bgIcon("drop.fill", 12, bgRed), for: .normal)
@@ -235,7 +235,7 @@ private final class BGSettings: UITableViewController {
     private let titles = ["Режим призрака", "Внешний вид", "Ярлык в чёлке", "Приватность", "Удобства"]
     private let rows: [[(String, String)]] = [
         [("all", "Включить всё"), ("bg_ghost", "Скрывать «в сети»"), ("bg_read", "Скрывать прочтение"), ("bg_typing", "Скрывать набор и запись"), ("bg_stories", "Скрывать просмотр историй")],
-        [("seg:bg_color", "Цвет"), ("seg:bg_font", "Шрифт (после перезапуска)"), ("bg_snow", "Частицы на экране"), ("seg:bg_symbol", "Форма"), ("bg_more", "Густо"), ("bg_big", "Крупные"), ("bg_fast", "Быстрые"), ("bg_vignette", "Цветная виньетка"), ("bg_nobutton", "Убрать плавающую кнопку")],
+        [("seg:bg_color", "Цвет"), ("seg:bg_font", "Шрифт (после перезапуска)"), ("bg_snow", "Частицы на экране"), ("seg:bg_symbol", "Форма"), ("bg_more", "Густо"), ("bg_big", "Крупные"), ("bg_fast", "Быстрые"), ("bg_vignette", "Цветная виньетка")],
         [("title", "Свой текст"), ("bg_clock", "Часы вместо текста"), ("bg_battery", "Заряд батареи"), ("bg_nopill", "Убрать ярлык")],
         [("bg_lock", "Замок: Face ID или код"), ("bg_blur", "Размытие в переключателе"), ("bg_capture", "Чёрный экран при записи")],
         [("bg_haptic", "Вибрация кнопок"), ("bg_awake", "Не гасить экран"), ("bg_night", "Ночной фильтр с 22 до 7"), ("channel", "Открыть @modvexxis"), ("reset", "Сбросить настройки")]

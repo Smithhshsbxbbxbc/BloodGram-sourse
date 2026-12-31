@@ -107,3 +107,16 @@ for f in (root / 'submodules/TelegramPresentationData/Sources').rglob('DefaultDa
     if k: f.write_text(s); n += k
 print('dark:', n)
 if n == 0: raise SystemExit('::error::не найдены цвета тёмной темы')
+
+# кнопка «Настройки BloodGram» внутри настроек Telegram
+done = False
+for f in (root / 'submodules/TelegramUI/Components/PeerInfo').rglob('*.swift'):
+    t = f.read_text()
+    a = t.find('func settingsItems(')
+    if a < 0: continue
+    b = t.find('return result', a)
+    if b < 0: break
+    item = 'result.insert((AnyHashable("bloodgram"), [PeerInfoScreenDisclosureItem(id: 900, text: "Настройки BloodGram", icon: UIImage(systemName: "drop.fill"), action: { NotificationCenter.default.post(name: Notification.Name("bgOpenSettings"), object: nil) })]), at: min(1, result.count))\n    '
+    f.write_text(t[:b] + item + t[b:]); done = True; print('settings button:', f)
+    break
+if not done: raise SystemExit('::error::не найдено место в настройках Telegram')
