@@ -1,0 +1,15 @@
+name: Get sources
+on: workflow_dispatch
+jobs:
+  src:
+    runs-on: ubuntu-latest
+    steps:
+      - run: git clone --depth 1 https://github.com/TelegramMessenger/Telegram-iOS.git tg
+      - run: |
+          cd tg
+          find submodules -name '*.swift' | grep -E 'TabBar|OverlayAudioPlayer|PeerInfoSettingsItems|PeerInfoHeader|PeerInfoScreen\.swift|DefaultDark|ChatListItem\.swift' | tee ../files.txt
+          zip -q ../ui-sources.zip -@ < ../files.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-sources
+          path: ui-sources.zip
